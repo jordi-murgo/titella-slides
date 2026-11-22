@@ -1,0 +1,22 @@
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 22px
+    lineColor: '#465462'
+    edgeLabelBackground: '#FFFFFF'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 420
+    curve: basis
+    nodeSpacing: 34
+    rankSpacing: 46
+---
+flowchart LR
+  P0["1 · Inicio breve<br/>entra por el teclado USB"] -->|carga| P1["2 · Loader completo<br/>recibe y verifica los archivos"]
+  P1 -->|arranca| P2["3 · Agente temporal<br/>hace las comprobaciones"]
+  style P0 fill:#F5EBE7,stroke:#465462,stroke-width:2px,color:#001326
+  style P1 fill:#DDE9F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style P2 fill:#DDF4F6,stroke:#006BD6,stroke-width:2px,color:#001326

@@ -1,0 +1,25 @@
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 25px
+    lineColor: '#465462'
+    edgeLabelBackground: '#FFFFFF'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 420
+    curve: basis
+    nodeSpacing: 55
+    rankSpacing: 65
+---
+flowchart LR
+  M["Equip mestre<br/>IA + servidor MCP"] -->|UART 2 Mbaud · ordres| E["ESP32-S3<br/>HID · CDC"]
+  E -->|USB · teclat, ratolí i dades| T["Equip esclau<br/>màquina auditada"]
+  T -->|HDMI · pantalla| C["Capturadora<br/>HDMI a USB"]
+  C -->|USB · fotogrames| M
+  style M fill:#DDE9F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style E fill:#DDF4F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style T fill:#F5EBE7,stroke:#001326,stroke-width:2px,color:#001326
+  style C fill:#F4F6F9,stroke:#465462,stroke-width:2px,color:#001326

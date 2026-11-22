@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Titella · visor d’entrada de vídeo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: #000;
+    color: #e7edf3;
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  /* One slim bar above the picture, never over it. */
+  .hud {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 10px 16px;
+    background: #0b1520;
+    border-bottom: 1px solid #1d2c3c;
+  }
+  .hud[hidden] { display: none; }
+  .hud label { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+  .hud select, .hud button, .hud input { font: inherit; }
+  .hud select {
+    min-width: 22ch; max-width: 46ch;
+    padding: 6px 8px; border-radius: 4px;
+    border: 1px solid #2b4055; background: #0f1e2c; color: inherit;
+  }
+  .hud button {
+    padding: 6px 12px; border-radius: 4px; cursor: pointer;
+    border: 1px solid #2b4055; background: #102436; color: inherit;
+  }
+  .hud button:hover { background: #16324a; }
+  .hud input[type="checkbox"] { accent-color: #006bd6; margin: 0; }
+  .grow { flex: 1 1 auto; }
+  .meta { font-variant-numeric: tabular-nums; color: #93a7bb; white-space: nowrap; }
+  .hint { color: #6f8498; white-space: nowrap; }
+  kbd { font: inherit; padding: 0 4px; border: 1px solid #2b4055; border-radius: 3px; }
+
+  /* Stage consumes every remaining pixel: the picture fills the whole width. */
+  .stage {
+    min-height: 0; display: flex;
+    align-items: center; justify-content: center;
+    background: #000;
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    /* Deliberately NO transform: scaleX(-1) — the image is never mirrored. */
+  }
+  /* "Omple l'amplada" (default): fill the width, crop the vertical overflow. */
+  body.fill video { object-fit: cover; }
+
+  .status {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    max-width: min(90vw, 72ch); margin: 0;
+    padding: 10px 16px; border-radius: 6px;
+    background: #2a1114; border: 1px solid #7a2a30; color: #ffd9dc;
+  }
+  .status[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header class="hud" id="hud">
+  <label for="devices">Entrada
+    <select id="devices" aria-label="Entrada de vídeo"></select>
+  </label>
+  <button id="rescan" type="button" title="Torna a enumerar les entrades (R)">Reescaneja</button>
+  <label title="Retalla verticalment per ocupar tota l’amplada">
+    <input id="fill" type="checkbox" checked> Omple l’amplada
+  </label>
+  <button id="fullscreen" type="button" title="Pantalla completa (F)">Pantalla completa</button>
+  <span class="grow"></span>
+  <span class="meta" id="meta"></span>
+  <span class="hint"><kbd>F</kbd> pantalla · <kbd>A</kbd> amplada · <kbd>H</kbd> barra · <kbd>R</kbd> reconnecta</span>
+</header>
+
+<div class="stage">
+  <video id="preview" autoplay playsinline muted></video>
+</div>
+
+<p class="status" id="status" role="status" hidden></p>
+
+<script>
+(() => {
+  'use strict';
+
+  const video = document.getElementById('preview');
+  const select = document.getElementById('devices');
+  const fillBox = document.getElementById('fill');
+  const meta = document.getElementById('meta');
+  const statusEl = document.getElementById('status');
+  const hud = document.getElementById('hud');
+
+  const PREF_DEVICE = 'titella.videoPanel.deviceId';
+  const PREF_FILL = 'titella.videoPanel.fill';
+
+  let stream = null;
+  let deviceId = prefGet(PREF_DEVICE) || '';
+  let attempt = 0;
+
+  function prefGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function prefSet(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* file:// or private mode may forbid storage */ }
+  }
+
+  function setStatus(text) {
+    statusEl.hidden = !text;
+    statusEl.textContent = text || '';
+  }
+
+  function describeError(err) {
+    switch (err && err.name) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return 'Permís de càmera denegat o bloquejat pel navegador. Concedeix-lo des de la barra d’adreces i reconnecta.';
+      case 'NotFoundError':
+      case 'OverconstrainedError':
+        return 'No s’ha trobat l’entrada de vídeo seleccionada. Comprova el cable i reescaneja.';
+      case 'NotReadableError':
+        return 'L’entrada està ocupada per una altra aplicació o pestanya (OBS, Zoom, una altra finestra d’aquest visor). Tanca-la i reconnecta.';
+      case 'AbortError':
+        return 'El navegador ha interromput l’accés a l’entrada. Torna-ho a provar.';
+      default:
+        return 'No s’ha pogut obrir l’entrada de vídeo (' + ((err && err.name) || 'error desconegut') + ').';
+    }
+  }
+
+  function stopStream() {
+    if (!stream) return;
+    for (const track of stream.getTracks()) track.stop();
+    stream = null;
+    video.srcObject = null;
+  }
+
+  function paintMeta() {
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track) { meta.textContent = ''; return; }
+    const settings = track.getSettings ? track.getSettings() : {};
+    const size = settings.width && settings.height ? settings.width + '×' + settings.height : 'mida desconeguda';
+    const rate = settings.frameRate ? ' · ' + Math.round(settings.frameRate) + ' fps' : '';
+    meta.textContent = size + rate + ' · ' + (track.label || 'entrada sense nom');
+  }
+
+  async function refreshDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      select.replaceChildren(new Option('Cap entrada de vídeo disponible', ''));
+      select.disabled = true;
+      return [];
+    }
+    const devices = (await navigator.mediaDevices.enumerateDevices())
+      .filter((device) => device.kind === 'videoinput');
+
+    select.replaceChildren();
+    devices.forEach((device, index) => {
+      select.append(new Option(device.label || 'Entrada ' + (index + 1), device.deviceId));
+    });
+    select.disabled = devices.length === 0;
+
+    const chosen = devices.find((device) => device.deviceId === deviceId) || devices[0];
+    if (chosen) {
+      deviceId = chosen.deviceId;
+      select.value = chosen.deviceId;
+    }
+    return devices;
+  }
+
+  async function start(id) {
+    const mine = ++attempt;
+    stopStream();
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('Aquest navegador no dona accés a les entrades de vídeo. Serveix la pàgina per http://127.0.0.1 o https:// i obre-la en Chrome, Edge o Safari.');
+      return;
+    }
+
+    const constraints = { audio: false, video: id ? { deviceId: { exact: id } } : true };
+
+    try {
+      const next = await navigator.mediaDevices.getUserMedia(constraints);
+      if (mine !== attempt) {
+        for (const track of next.getTracks()) track.stop();
+        return;
+      }
+      stream = next;
+      video.srcObject = next;
+      try { await video.play(); } catch { /* muted autoplay: nothing to do */ }
+
+      const track = next.getVideoTracks()[0];
+      const settings = track.getSettings ? track.getSettings() : {};
+      deviceId = settings.deviceId || id || '';
+      if (deviceId) prefSet(PREF_DEVICE, deviceId);
+
+      setStatus('');
+      paintMeta();
+
+      const current = () => stream && stream.getVideoTracks().includes(track);
+      // Unplug, or a capture card losing its HDMI signal: report it instead of a frozen frame.
+      track.addEventListener('ended', () => {
+        if (current()) setStatus('L’entrada s’ha desconnectat. Torna-la a punxar i reconnecta amb R.');
+      });
+      track.addEventListener('mute', () => {
+        if (current()) setStatus('Senyal perdut a l’entrada. Comprova el cable o l’origen i reconnecta amb R.');
+      });
+      track.addEventListener('unmute', () => {
+        if (current()) setStatus('');
+      });
+      await refreshDevices();
+    } catch (err) {
+      if (mine !== attempt) return;
+      // A remembered device that is no longer plugged in: fall back to the default input.
+      if (id && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+        prefSet(PREF_DEVICE, '');
+        deviceId = '';
+        return start('');
+      }
+      setStatus(describeError(err));
+    }
+  }
+
+  async function rescan() {
+    const devices = await refreshDevices();
+    if (!devices.length) {
+      stopStream();
+      paintMeta();
+      setStatus('No hi ha cap entrada de vídeo connectada.');
+      return;
+    }
+    const live = stream && stream.getVideoTracks().some((track) => track.readyState === 'live');
+    if (!live) await start(select.value || devices[0].deviceId);
+  }
+
+  function applyFill(on) {
+    document.body.classList.toggle('fill', on);
+    fillBox.checked = on;
+    prefSet(PREF_FILL, on ? '1' : '0');
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setStatus('El navegador no ha permès la pantalla completa.');
+    }
+  }
+
+  select.addEventListener('change', () => {
+    deviceId = select.value;
+    prefSet(PREF_DEVICE, deviceId);
+    start(deviceId);
+  });
+  fillBox.addEventListener('change', () => applyFill(fillBox.checked));
+  document.getElementById('rescan').addEventListener('click', rescan);
+  document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === 'SELECT' || tag === 'INPUT' || (event.target && event.target.isContentEditable)) return;
+
+    const key = event.key.toLowerCase();
+    if (key === 'f') { event.preventDefault(); toggleFullscreen(); }
+    else if (key === 'a') { event.preventDefault(); applyFill(!fillBox.checked); }
+    else if (key === 'h') { event.preventDefault(); hud.hidden = !hud.hidden; }
+    else if (key === 'r') { event.preventDefault(); rescan(); }
+  });
+
+  async function onDeviceChange() {
+    const devices = await refreshDevices();
+    if (!devices.length) {
+      stopStream();
+      paintMeta();
+      setStatus('No hi ha cap entrada de vídeo connectada.');
+      return;
+    }
+    const live = stream && stream.getVideoTracks().some((track) => track.readyState === 'live');
+    if (!live) await start(select.value || devices[0].deviceId);
+  }
+
+  async function boot() {
+    applyFill(prefGet(PREF_FILL) !== '0');
+
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+    }
+
+    const devices = await refreshDevices();
+    await start(deviceId || (devices[0] && devices[0].deviceId) || '');
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

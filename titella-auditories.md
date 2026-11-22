@@ -26,7 +26,7 @@ footer: Titella KVM · Makers Lleida
 section {
   background: var(--color-background);
   color: var(--color-foreground);
-  font-family: "GFT Corporate", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-weight: 400;
   font-size: 25px;
   line-height: 1.36;

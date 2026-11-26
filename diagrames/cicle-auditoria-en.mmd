@@ -1,0 +1,38 @@
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 25px
+    lineColor: '#465462'
+    edgeLabelBackground: '#FFFFFF'
+  flowchart:
+    htmlLabels: false
+    curve: basis
+    rankSpacing: 95
+    subGraphTitleMargin: { top: 8, bottom: 64 }
+---
+flowchart RL
+  subgraph E["IT Security"]
+    direction TB
+    R["1 · Requirements"] --> B["2 · Hardening"]
+    B ~~~ M["6 · Remediation"]
+    M -->|configuration| B
+    M -->|requirement| R
+  end
+  subgraph RT["Red team"]
+    direction TB
+    C["3 · Checklist"] --> V["4 · Verification"]
+    V --> I["5 · Report"]
+  end
+  RT --->|report to remediate| E
+  E --->|hardening to verify| RT
+  style E fill:#DDE9F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style RT fill:#F5EBE7,stroke:#001326,stroke-width:2px,color:#001326
+  style R fill:#FFFFFF,stroke:#006BD6,stroke-width:1.5px,color:#001326
+  style B fill:#FFFFFF,stroke:#006BD6,stroke-width:1.5px,color:#001326
+  style M fill:#FFFFFF,stroke:#006BD6,stroke-width:1.5px,color:#001326
+  style C fill:#FFFFFF,stroke:#465462,stroke-width:1.5px,color:#001326
+  style V fill:#FFFFFF,stroke:#465462,stroke-width:1.5px,color:#001326
+  style I fill:#FFFFFF,stroke:#465462,stroke-width:1.5px,color:#001326

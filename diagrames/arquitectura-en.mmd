@@ -1,0 +1,36 @@
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 25px
+    lineColor: '#465462'
+    edgeLabelBackground: '#FFFFFF'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 420
+    curve: basis
+    subGraphTitleMargin: { top: 8, bottom: 48 }
+---
+flowchart LR
+  subgraph CONTROL[Control machine]
+    H["Harness<br/>AI"]
+    M["MCP<br/>instructions<br/>tools · payloads"]
+    H <-->|HTTP local| M
+  end
+  E["ESP32-S3"]
+  subgraph TARGET[Audited machine]
+    K["HID<br/>keyboard · mouse"]
+    A["titella<br/>slave-agent<br/>ephemeral process"]
+  end
+  M <-->|UART · 2 Mbaud| E
+  E -->|HID| K
+  E <-->|CDC / HID data| A
+  style CONTROL fill:#DDE9F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style TARGET fill:#F5EBE7,stroke:#001326,stroke-width:2px,color:#001326
+  style H fill:#FFFFFF,stroke:#006BD6,stroke-width:1.5px,color:#001326
+  style M fill:#FFFFFF,stroke:#006BD6,stroke-width:1.5px,color:#001326
+  style E fill:#DDF4F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style K fill:#FFFFFF,stroke:#465462,stroke-width:1.5px,color:#001326
+  style A fill:#FFFFFF,stroke:#465462,stroke-width:1.5px,color:#001326

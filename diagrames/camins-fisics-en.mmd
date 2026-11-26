@@ -1,0 +1,25 @@
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  themeVariables:
+    fontFamily: Arial
+    fontSize: 25px
+    lineColor: '#465462'
+    edgeLabelBackground: '#FFFFFF'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 420
+    curve: basis
+    nodeSpacing: 55
+    rankSpacing: 65
+---
+flowchart LR
+  M["Master machine<br/>AI + MCP server"] -->|UART 2 Mbaud · commands| E["ESP32-S3<br/>HID · CDC"]
+  E -->|USB · keyboard, mouse, data| T["Slave machine<br/>audited host"]
+  T -->|HDMI · screen| C["Capture card<br/>HDMI to USB"]
+  C -->|USB · frames| M
+  style M fill:#DDE9F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style E fill:#DDF4F6,stroke:#006BD6,stroke-width:2px,color:#001326
+  style T fill:#F5EBE7,stroke:#001326,stroke-width:2px,color:#001326
+  style C fill:#F4F6F9,stroke:#465462,stroke-width:2px,color:#001326
